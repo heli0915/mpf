@@ -15,7 +15,7 @@ This package is the successor of NPF, renamed to **MPF** and upgraded for PHP 8.
 ## Installation
 
 ```bash
-composer require php/mpf
+composer require php-mpf/mpf
 ```
 
 Application `composer.json`:
@@ -23,7 +23,7 @@ Application `composer.json`:
 ```json
 {
     "require": {
-        "php/mpf": "^3.0"
+        "php-mpf/mpf": "^3.0"
     },
     "autoload": {
         "psr-4": {
