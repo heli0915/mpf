@@ -91,6 +91,23 @@ $web();
 
 Cronjob and daemon entry points are available via `Mpf\Cronjob` and `Mpf\Daemon`.
 
+## Environment (.env)
+
+Use `Mpf\Core\Env` to load a `.env` file from the project root:
+
+```php
+Mpf\Core\Env::load(__DIR__ . '/.env');
+$timezone = Mpf\Core\Env::get('APP_TIMEZONE', 'UTC');
+$debug = Mpf\Core\Env::get('APP_DEBUG', false); // true/false/null/empty are cast automatically
+```
+
+Environment variables already set by the system are never overwritten. The
+skeleton `bootstrap/app.php` loads `.env` automatically and exposes
+`MPF_ENV` / `MPF_APP` to `Public/*.php` entries. Default skeleton configs
+(`General`, `Db`, `Redis`, `Session`) read common environment keys such as
+`APP_TIMEZONE`, `APP_SECRET`, `DB_HOST`, `DB_NAME`, `REDIS_HOST`,
+`SESSION_ENABLE` — see `skeleton/.env.example`.
+
 ## Prepared statements
 
 Use `preparedQuery()` to bind parameters instead of concatenating SQL:

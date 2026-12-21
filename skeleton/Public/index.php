@@ -1,10 +1,7 @@
 <?php
 declare(strict_types=1);
 
-require dirname(__DIR__) . '/vendor/autoload.php';
+$bootstrap = require dirname(__DIR__) . '/bootstrap/app.php';
 
-$env = getenv('MPF_ENV') ?: 'Local';
-$appName = getenv('MPF_APP') ?: 'DefaultApp';
-
-$web = new Mpf\Web($env, $appName, 'web');
+$web = new Mpf\Web($bootstrap['env'], $bootstrap['name'], 'web');
 $web();

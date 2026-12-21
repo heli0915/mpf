@@ -3,11 +3,20 @@ declare(strict_types=1);
 
 namespace Config\Default;
 
+use Mpf\Core\Env;
+
 /**
  * 默认通用配置
  */
 class General
 {
+    public function __construct(mixed $app = null)
+    {
+        $this->timezone = (string)Env::get('APP_TIMEZONE', $this->timezone);
+        $this->secret = (string)Env::get('APP_SECRET', $this->secret);
+        $this->defaultOutput = (string)Env::get('APP_DEFAULT_OUTPUT', $this->defaultOutput);
+    }
+
     public string $defaultOutput = 'json';
     public string $lockPrefix = 'mpf:lock';
     public string $timezone = 'UTC';

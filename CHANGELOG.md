@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.0.4 - 2026-12-21
+
+### Added
+- `Mpf\Core\Env` lightweight `.env` loader with `Env::load()`, `Env::get()` and `Env::has()`.
+- Skeleton `bootstrap/app.php` unified bootstrap: loads autoload, `.env`, sets `MPF_BASE_PATH`, returns env/app name.
+- Skeleton default configs read environment variables for General, Db, Redis and Session.
+- Added `EnvTest`.
+
 ## 3.0.3 - 2026-12-21
 
 ### Added
