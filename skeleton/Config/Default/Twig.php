@@ -25,6 +25,7 @@ class Twig
     public array $environmentOption = [
         'auto_reload' => true,
         'debug' => false,
+        'autoescape' => 'html',
     ];
     public array $extension = [];
     public array $appendHeader = [];
