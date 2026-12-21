@@ -5,7 +5,8 @@ namespace Mpf\Library {
 
     /**
      * Class Aes
-     * @package Library\Crypt
+     * Legacy AES-256-CTR retained by default; set cipherMode('AES-256-GCM') for authenticated encryption.
+     * @package Mpf\Library
      */
     class Aes
     {
@@ -15,8 +16,10 @@ namespace Mpf\Library {
             'AES-256-CFB',
             'AES-256-OFB',
             'AES-256-CTR',
+            'AES-256-GCM',
         ];
         private string $cipherMode = 'AES-256-CTR';
+        private string $rawKey = '';
         private string $secret_key = '';
         private string $iv = '';
 
@@ -27,6 +30,7 @@ namespace Mpf\Library {
          */
         public function setSecret(string $key, string $iv = ''): self
         {
+            $this->rawKey = $key;
             $this->secret_key = sha1(sha1($key));
             $this->setIV($iv);
             return $this;
@@ -53,7 +57,7 @@ namespace Mpf\Library {
          */
         private function ivLen(): int
         {
-            return openssl_cipher_iv_length($this->cipherMode);
+            return (int)openssl_cipher_iv_length($this->cipherMode);
         }
 
         /**
@@ -61,7 +65,15 @@ namespace Mpf\Library {
          */
         private function genIV(): string
         {
-            return openssl_random_pseudo_bytes($this->ivLen());
+            return random_bytes(max(1, $this->ivLen()));
+        }
+
+        /**
+         * @return string
+         */
+        private function gcmKey(): string
+        {
+            return hash('sha256', $this->rawKey, true);
         }
 
         /**
@@ -71,7 +83,7 @@ namespace Mpf\Library {
         public function encryptData(array $data): string
         {
             $raw = json_encode($data);
-            return $this->encrypt($raw);
+            return $this->encrypt(is_string($raw) ? $raw : '');
         }
 
         /**
@@ -80,9 +92,17 @@ namespace Mpf\Library {
          */
         public function encrypt($content): string
         {
+            if ($this->cipherMode === 'AES-256-GCM') {
+                $iv = random_bytes(12);
+                $tag = '';
+                $cryptTxt = openssl_encrypt((string)$content, 'AES-256-GCM', $this->gcmKey(), OPENSSL_RAW_DATA, $iv, $tag, '', 16);
+                if ($cryptTxt === false)
+                    return '';
+                return base64_encode($iv . $tag . $cryptTxt);
+            }
             $iv = !empty($this->iv) ? $this->iv : $this->genIV();
-            $cryptTxt = openssl_encrypt($content, $this->cipherMode, $this->secret_key, OPENSSL_RAW_DATA, $iv);
-            return base64_encode($cryptTxt);
+            $cryptTxt = openssl_encrypt((string)$content, $this->cipherMode, $this->secret_key, OPENSSL_RAW_DATA, $iv);
+            return base64_encode((string)$cryptTxt);
         }
 
         /**
@@ -102,9 +122,22 @@ namespace Mpf\Library {
          */
         public function decrypt($cryptTxt): string
         {
+            if ($this->cipherMode === 'AES-256-GCM') {
+                $raw = base64_decode((string)$cryptTxt, true);
+                if ($raw === false || strlen($raw) < 28)
+                    return '';
+                $iv = substr($raw, 0, 12);
+                $tag = substr($raw, 12, 16);
+                $data = substr($raw, 28);
+                $plain = openssl_decrypt($data, 'AES-256-GCM', $this->gcmKey(), OPENSSL_RAW_DATA, $iv, $tag);
+                return $plain === false ? '' : $plain;
+            }
             $iv = !empty($this->iv) ? $this->iv : $this->genIV();
-            $cryptTxt = base64_decode($cryptTxt);
-            return openssl_decrypt($cryptTxt, $this->cipherMode, $this->secret_key, OPENSSL_RAW_DATA, $iv);
+            $raw = base64_decode((string)$cryptTxt);
+            if ($raw === false)
+                return '';
+            $plain = openssl_decrypt($raw, $this->cipherMode, $this->secret_key, OPENSSL_RAW_DATA, $iv);
+            return $plain === false ? '' : $plain;
         }
 
         /**

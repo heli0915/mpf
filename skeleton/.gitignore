@@ -1,0 +1,8 @@
+/vendor/
+/.env
+/Storage/cache/*
+!/Storage/cache/.gitkeep
+/Storage/logs/*
+!/Storage/logs/.gitkeep
+/.idea/
+/.DS_Store

@@ -174,6 +174,9 @@ namespace Mpf\Core {
                 return $this->config[$name];
             else {
                 $configClass = $this->configPath . $name;
+                $defaultClass = "Config\\Default\\" . $name;
+                if (!class_exists($configClass) && class_exists($defaultClass))
+                    $configClass = $defaultClass;
                 if ($ignoreError || class_exists($configClass)) {
                     if (!class_exists($configClass))
                         $this->config[$name] = new Container([], true, true);
@@ -279,10 +282,15 @@ namespace Mpf\Core {
         final public function getRootPath(): string
         {
             if (empty($this->rootPath)) {
-                $reflection = new ReflectionClass(ClassLoader::class);
-                $rootPath = explode('/', str_replace('\\', '/', dirname($reflection->getFileName(), 2)));
-                array_pop($rootPath);
-                $this->rootPath = implode("/", $rootPath) . '/';
+                $basePath = getenv('MPF_BASE_PATH');
+                if (is_string($basePath) && $basePath !== '') {
+                    $this->rootPath = rtrim(str_replace('\\', '/', $basePath), '/') . '/';
+                } else {
+                    $reflection = new ReflectionClass(ClassLoader::class);
+                    $rootPath = explode('/', str_replace('\\', '/', dirname($reflection->getFileName(), 2)));
+                    array_pop($rootPath);
+                    $this->rootPath = implode("/", $rootPath) . '/';
+                }
             }
             return $this->rootPath;
         }
@@ -494,7 +502,7 @@ namespace Mpf\Core {
                 $this->clean($event, $profiler);
                 $this->view->render();
                 exit($exitCode);
-            } catch (\Exception $ex) {
+            } catch (Throwable $ex) {
                 if ($this->exceptionRetry < 10) {
                     $this->exceptionRetry++;
                     $this->handleException($ex);

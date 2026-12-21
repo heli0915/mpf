@@ -18,6 +18,46 @@ This package is the successor of NPF, renamed to **MPF** and upgraded for PHP 8.
 composer require php-mpf/mpf
 ```
 
+## Creating a new application
+
+```bash
+composer require php-mpf/mpf
+vendor/bin/mpf init myapp
+cd myapp
+composer install
+php -S 127.0.0.1:8000 -t Public
+```
+
+The generated application layout:
+
+```text
+myapp/
+├─ App/                 # 控制器与路由（App\Index\Index、App\Router）
+├─ Config/
+│  ├─ Default/          # 默认配置模板（General/Db/Redis/Session/Route/Twig/Profiler/Misc）
+│  ├─ Local/            # 环境/应用覆盖配置（Config\{Env}\{AppName}\*.php）
+├─ Model/
+├─ Module/
+├─ Exception/
+├─ Template/            # Twig 模板，Template/error.twig 可覆盖框架默认错误页
+├─ Public/              # Web 根目录：index.php / cronjob.php / daemon.php
+├─ Storage/             # cache / logs
+├─ .env.example
+└─ composer.json
+```
+
+Configuration lookup order:
+
+1. `Config\{Env}\{AppName}\{Name}` (environment/application override)
+2. `Config\Default\{Name}` (framework skeleton defaults)
+3. Empty `Container` when `config($name, true)` is used, otherwise `InternalError`
+
+Environment variables:
+
+- `MPF_ENV` — environment name, default `Local`
+- `MPF_APP` — application name, default `DefaultApp`
+- `MPF_BASE_PATH` — override project root path discovery
+
 Application `composer.json`:
 
 ```json
@@ -51,6 +91,38 @@ $web();
 
 Cronjob and daemon entry points are available via `Mpf\Cronjob` and `Mpf\Daemon`.
 
+## Prepared statements
+
+Use `preparedQuery()` to bind parameters instead of concatenating SQL:
+
+```php
+$user = $app->db->preparedQuery(
+    'SELECT * FROM `users` WHERE `id` = ? AND `status` = ?',
+    [$id, 1],
+    1
+);
+// 参数：SQL, 绑定参数数组, resultMode（0=auto, 1=assoc, 2=numeric）
+```
+
+## Encryption
+
+- `Mpf\Core\Crypt`: AES-256-GCM with random IV and SHA-256 key derivation. New
+  ciphertext is prefixed with `v2:`; legacy AES-256-CTR ciphertext still decrypts.
+- `Mpf\Library\Aes`: default remains AES-256-CTR for compatibility. Switch to
+  authenticated encryption explicitly:
+
+```php
+$app->library->aes->setSecret($key);
+$app->library->aes->cipherMode('AES-256-GCM');
+```
+
 ## Namespace
 
 All framework classes live under the `Mpf\` namespace (`src/` directory, PSR-4).
+
+## Testing
+
+```bash
+composer install
+composer test
+```

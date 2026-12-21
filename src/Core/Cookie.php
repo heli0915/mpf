@@ -40,7 +40,7 @@ namespace Mpf\Core {
             string $domain = '',
             bool $secure = false,
             bool $httpOnly = false,
-            string $samesite = 'None'
+            string $samesite = 'Lax'
         )
         {
             setcookie($name, $value, [
@@ -73,7 +73,7 @@ namespace Mpf\Core {
             string $domain = '',
             bool $secure = false,
             bool $httpOnly = false,
-            string $samesite = 'None')
+            string $samesite = 'Lax')
         {
             setrawcookie($name, $value, [
                 'expires' => $expire,

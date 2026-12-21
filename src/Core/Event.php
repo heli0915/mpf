@@ -67,8 +67,7 @@ namespace Mpf\Core {
          */
         final public function onTermSignal(callable $listener, int $priority = 0): self
         {
-            $this->termListener[] = ["listener" => $listener, "priority" => $priority];
-            Common::multiArraySort($this->termListener, ["priority" => [SORT_DESC, SORT_NATURAL]]);
+            $this->insertListener($this->termListener, ["listener" => $listener, "priority" => $priority]);
             return $this;
         }
 
@@ -99,8 +98,7 @@ namespace Mpf\Core {
             if (!empty($eventName)) {
                 if (!isset($this->listeners[$eventName]))
                     $this->listeners[$eventName] = [];
-                $this->listeners[$eventName][] = ["listener" => $listener, "times" => $times, "priority" => $priority];
-                Common::multiArraySort($this->listeners[$eventName], ["priority" => [SORT_DESC, SORT_NATURAL]]);
+                $this->insertListener($this->listeners[$eventName], ["listener" => $listener, "times" => $times, "priority" => $priority]);
             }
             return $this;
         }
@@ -117,8 +115,8 @@ namespace Mpf\Core {
                                   bool     $all = true): self
         {
             if (!empty($eventName) && isset($this->listeners[$eventName])) {
-                foreach ($this->listeners[$eventName] as $key => $eventName)
-                    if ($eventName['listener'] === $listener) {
+                foreach ($this->listeners[$eventName] as $key => $event)
+                    if (($event['listener'] ?? null) === $listener) {
                         unset($this->listeners[$eventName][$key]);
                         if (!$all)
                             break;
@@ -153,11 +151,10 @@ namespace Mpf\Core {
                                      int        $priority = 0): self
         {
             $event = 'timerTick';
-            if (!isset($this->timerListener[$event]) && !empty($interval))
+            if (!isset($this->timerListener[$event]))
                 $this->timerListener[$event] = [];
 
-            $this->timerListener[$event][] = ["listener" => $listener, "tick" => $tick, "times" => $times, "priority" => $priority];
-            Common::multiArraySort($this->timerListener[$event], ["priority" => [SORT_DESC, SORT_NATURAL]]);
+            $this->insertListener($this->timerListener[$event], ["listener" => $listener, "tick" => $tick, "times" => $times, "priority" => $priority]);
             return $this;
         }
 
@@ -178,8 +175,7 @@ namespace Mpf\Core {
             if (self::scheduleValidate($schedule)) {
                 if (!isset($this->scheduleListener[$schedule]))
                     $this->scheduleListener[$schedule] = [];
-                $this->scheduleListener[$schedule][] = ["listener" => $listener, "times" => $times, "priority" => $priority];
-                Common::multiArraySort($this->scheduleListener[$schedule], ["priority" => [SORT_DESC, SORT_NATURAL]]);
+                $this->insertListener($this->scheduleListener[$schedule], ["listener" => $listener, "times" => $times, "priority" => $priority]);
             }
             return $this;
         }
@@ -359,12 +355,30 @@ namespace Mpf\Core {
                             $result = $this->eventFire($event['listener'], [$event, $timestamp, $offset]);
                             $event['times']--;
                             if (0 === $event['times'])
-                                unset($this->timerListener[$event][$key]);
+                                unset($this->timerListener['timerTick'][$key]);
                             if ($result === false)
                                 break;
                         }
                     }
             }
+        }
+
+        /**
+         * Insert listener keeping priority DESC order (stable for equal priority)
+         * @param array $listeners
+         * @param array $entry
+         */
+        private function insertListener(array &$listeners, array $entry): void
+        {
+            $priority = (int)($entry['priority'] ?? 0);
+            $position = count($listeners);
+            foreach ($listeners as $index => $listener) {
+                if ((int)($listener['priority'] ?? 0) < $priority) {
+                    $position = $index;
+                    break;
+                }
+            }
+            array_splice($listeners, $position, 0, [$entry]);
         }
 
         /**

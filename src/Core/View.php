@@ -10,7 +10,6 @@ use Twig\Environment;
 use Twig\Error\LoaderError;
 use Twig\Error\RuntimeError;
 use Twig\Error\SyntaxError;
-use Twig\Lexer;
 use Twig\Loader\FilesystemLoader;
 
 /**
@@ -263,7 +262,7 @@ class View
     {
         if ($this->lockView)
             return $this;
-        if (file_exists($file) && !is_dir($file)) {
+        if (!empty($file) && file_exists($file) && !is_dir($file)) {
             $this->type = 'static';
             $this->data = $file;
         } else
@@ -327,12 +326,11 @@ class View
 
             case 'html':
             case 'twig':
-                $corePath = Common::strPop('/', str_replace('\\', '/', __FILE__));
-                $mainPath = Common::strPop('/', $corePath);
+                $resourcePath = dirname(__DIR__, 2) . '/resources/views';
                 $this->setTwig(
                     $this->app->config('Profiler')->get('errorTwig', 'error.twig'),
                     [
-                        $mainPath
+                        $resourcePath
                     ]);
                 break;
 
@@ -370,7 +368,7 @@ class View
         $data = $response['body'];
         if (!$this->app->profiler->enable())
             unset($data['profiler']);
-        elseif (isset($content['profiler']['debug']))
+        elseif (isset($data['profiler']['debug']))
             $data['profiler']['debug'] = array_values($data['profiler']['debug']);
 
         switch ($this->type) {
@@ -516,8 +514,6 @@ class View
                 throw new InternalError("Twig Extension is not an object.\n" . get_class($extension));
             $twig->addExtension($extension);
         }
-        if ($syntaxStyle = $this->app->config('Twig')->get('syntaxStyle'))
-            $twig->setLexer(new Lexer($twig, $syntaxStyle));
         $appendHeader = $this->app->config('Twig')->get('appendHeader');
         if (!empty($appendHeader) && is_array($appendHeader))
             $this->app->response->setHeaders($appendHeader);
@@ -557,16 +553,18 @@ class View
             $range = $this->staticRange($fileSize);
             if ($range['resume'] && $statusCode === false)
                 $statusCode = 206;
-            $baseFile = preg_match('/MSIE/', $this->app->request->header('user_agent')) ? str_replace('+', '%20', urlencode(basename($this->data))) : basename($this->data);
-            $this->app->response->setHeaders([
-                "Content-Dispositon" => "inline; filename={$baseFile}",
+            $baseFile = preg_match('/MSIE/', (string)$this->app->request->header('user_agent')) ? str_replace('+', '%20', urlencode(basename($this->data))) : basename($this->data);
+            $staticHeaders = [
+                "Content-Disposition" => "inline; filename={$baseFile}",
                 "Content-Type" => $contentType,
                 "Last-Modified" => gmdate("D, d M Y H:i:s", $lastModified) . " GMT",
                 "Cache-Control" => $cacheControl,
                 "Expires" => gmdate("D, d M Y H:i:s", (int)Common::timestamp() + $expireTime) . " GMT",
-                "Content-Range" => "bytes {$range['start']}-{$range['end']}/{$fileSize}",
                 "Content-Length" => $method === 'OPTIONS' ? 0 : $range['length'],
-            ], true);
+            ];
+            if ($range['resume'])
+                $staticHeaders['Content-Range'] = "bytes {$range['start']}-{$range['end']}/{$fileSize}";
+            $this->app->response->setHeaders($staticHeaders, true);
             $output = true;
             if ($fileSize > 0)
                 $this->app->response->header("ETag", $eTag, true);
@@ -589,13 +587,18 @@ class View
                     ignore_user_abort(true);
                     set_time_limit(0);
                     $file = fopen($this->data, 'rb');
-                    fseek($file, $range['start'], SEEK_SET);
-                    $bufferSize = 4096;
-                    $dataSize = $range['end'] - $range['start'];
-                    while (!(connection_aborted() || connection_status() == 1) && $dataSize > 0) {
-                        echo fread($file, $bufferSize);
-                        $dataSize -= $bufferSize;
-                        flush();
+                    if ($file !== false) {
+                        fseek($file, $range['start'], SEEK_SET);
+                        $dataSize = $range['length'];
+                        while (!(connection_aborted() || connection_status() == 1) && $dataSize > 0) {
+                            $chunk = fread($file, min(8192, $dataSize));
+                            if ($chunk === false || $chunk === '')
+                                break;
+                            echo $chunk;
+                            $dataSize -= strlen($chunk);
+                            flush();
+                        }
+                        fclose($file);
                     }
                 }
                 clearstatcache();
@@ -613,11 +616,12 @@ class View
     {
         $downloadResume = $this->app->config('Route')->get('downloadResume', false);
         if ($downloadResume) {
-            $this->app->response->header('Accenpt-Ranges', 'bytes');
-            $range = explode('-', substr(preg_replace('/[\s|,].*/', '', $this->app->request->header('range')), 6));
+            $this->app->response->header('Accept-Ranges', 'bytes');
+            $rangeHeader = (string)$this->app->request->header('range', '');
+            $range = explode('-', (string)substr((string)preg_replace('/[\s|,].*/', '', $rangeHeader), 6));
             if (count($range) < 2)
                 $range[1] = $fileSize;
-            $range = array_combine(['start', 'end'], $range);
+            $range = array_combine(['start', 'end'], array_slice($range, 0, 2));
             $range['start'] = (int)$range[0];
             $range['end'] = (int)$range[1];
             if ($range['start'] < 0)

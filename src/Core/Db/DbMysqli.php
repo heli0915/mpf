@@ -283,6 +283,39 @@ namespace Mpf\Core\Db {
         }
 
         /**
+         * Execute a prepared statement with bound parameters.
+         * @param string $queryStr
+         * @param array $params
+         * @return bool|mysqli_result
+         * @throws DBQueryError
+         */
+        final public function prepared(string $queryStr, array $params = []): mysqli_result|bool
+        {
+            if ($this->mysqli === false)
+                return false;
+            if (!$this->tranQuery($queryStr)) {
+                $this->resResult = false;
+                return false;
+            }
+            $this->app->profiler->timerStart("db");
+            try {
+                $stmt = $this->mysqli->prepare($queryStr);
+                if ($stmt === false)
+                    return false;
+                $stmt->execute($params ?: null);
+                $result = $stmt->field_count > 0 ? $stmt->get_result() : true;
+                $this->resResult = $result instanceof mysqli_result ? $result : false;
+                $this->lastQuery = $queryStr;
+                $this->app->profiler->saveQuery($queryStr, "db");
+                $stmt->close();
+                return $result;
+            } catch (\mysqli_sql_exception $ex) {
+                $this->app->profiler->saveQuery("failed query {$queryStr}", "db");
+                throw new DBQueryError($ex->getMessage(), $ex->getCode());
+            }
+        }
+
+        /**
          * Start Transaction if tranStarted = true and have DML Query
          * @param string $query
          * @return bool

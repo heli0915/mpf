@@ -154,6 +154,23 @@ namespace Mpf\Core\Db {
         }
 
         /**
+         * Execute a prepared SQL statement with bound parameters (prevents SQL injection)
+         * @param string $queryStr
+         * @param array $params
+         * @param int $resultMode
+         * @return string|array|bool|int|float|null
+         * @throws DBQueryError
+         */
+        final public function preparedQuery(string $queryStr, array $params = [], int $resultMode = 0): string|array|bool|int|null|float
+        {
+            if (!empty($queryStr)) {
+                $resResult = $this->driver->prepared($queryStr, $params);
+                return $this->getResult($resResult, $resultMode);
+            }
+            return null;
+        }
+
+        /**
          * Return the Split MultiQuery SQL to []
          * @param string $queryStr
          * @return array|string
@@ -606,6 +623,7 @@ namespace Mpf\Core\Db {
                             "XLIKE" => "NOT LIKE ",
                             "INULL" => " IS NULL",
                             "XINULL" => " IS NOT NULL",
+                            default => " = ",
                         };
                         if ($operator !== " = ")
                             $colValue = str_replace($matches[0], "", $colValue);

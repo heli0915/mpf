@@ -72,10 +72,15 @@ namespace Mpf\Core {
          */
         final public function handleShutdown(): void
         {
-            if (!isset($this->app))
-                $this->app = new App(self::$appInfo['role'], self::$appInfo['env'], self::$appInfo['name']);
-            $this->app->emit('shutdown', [&$this->app]);
-            $this->handleCritical();
+            $error = error_get_last();
+            if ($this->isFatalError($error)) {
+                if (!isset($this->app))
+                    $this->app = new App(self::$appInfo['role'] ?? 'web', self::$appInfo['env'] ?? 'local', self::$appInfo['name'] ?? 'defaultApp');
+                $this->app->emit('shutdown', [&$this->app]);
+                $this->app->handleCritical($error);
+            } elseif (isset($this->app)) {
+                $this->app->emit('shutdown', [&$this->app]);
+            }
         }
 
         /**
@@ -84,11 +89,21 @@ namespace Mpf\Core {
         final public function handleCritical(): void
         {
             $error = error_get_last();
-            if (!empty($error) && is_array($error)) {
+            if ($this->isFatalError($error)) {
                 if (!isset($this->app))
-                    $this->app = new App(self::$appInfo['role'], self::$appInfo['env'], self::$appInfo['name']);
+                    $this->app = new App(self::$appInfo['role'] ?? 'web', self::$appInfo['env'] ?? 'local', self::$appInfo['name'] ?? 'defaultApp');
                 $this->app->handleCritical($error);
             }
+        }
+
+        /**
+         * @param mixed $error
+         * @return bool
+         */
+        private function isFatalError(mixed $error): bool
+        {
+            return !empty($error) && is_array($error) &&
+                in_array($error['type'] ?? 0, [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR], true);
         }
 
         /**

@@ -1,0 +1,58 @@
+#!/usr/bin/env php
+<?php
+declare(strict_types=1);
+
+/**
+ * MPF 简易 CLI：mpf init [target-dir]
+ */
+
+function mpfCopy(string $source, string $target): void
+{
+    if (!is_dir($target) && !mkdir($target, 0777, true) && !is_dir($target))
+        throw new RuntimeException("无法创建目录: {$target}");
+    $it = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($source, FilesystemIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::SELF_FIRST
+    );
+    foreach ($it as $item) {
+        $rel = substr($item->getPathname(), strlen($source) + 1);
+        $dest = $target . DIRECTORY_SEPARATOR . $rel;
+        if ($item->isDir()) {
+            if (!is_dir($dest))
+                mkdir($dest, 0777, true);
+        } else {
+            copy($item->getPathname(), $dest);
+        }
+    }
+}
+
+$command = $argv[1] ?? 'help';
+if ($command === '--version' || $command === '-V' || $command === 'version') {
+    echo "MPF CLI\n";
+    exit(0);
+}
+
+if ($command === 'init') {
+    $target = $argv[2] ?? getcwd() . DIRECTORY_SEPARATOR . 'mpf-app';
+    $skeleton = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'skeleton';
+    if (!is_dir($skeleton)) {
+        fwrite(STDERR, "找不到 skeleton 目录: {$skeleton}\n");
+        exit(1);
+    }
+    if (is_dir($target) && (new FilesystemIterator($target))->valid()) {
+        fwrite(STDERR, "目标目录非空: {$target}\n");
+        exit(1);
+    }
+    try {
+        mpfCopy($skeleton, $target);
+        echo "MPF 应用已创建: {$target}\n";
+        echo "下一步:\n  cd {$target}\n  composer install\n  php -S 127.0.0.1:8000 -t Public\n";
+        exit(0);
+    } catch (Throwable $e) {
+        fwrite(STDERR, $e->getMessage() . "\n");
+        exit(1);
+    }
+}
+
+echo "MPF CLI\n用法:\n  mpf init [target-dir]   创建 MPF 应用骨架\n  mpf --version           显示版本\n";
+exit($command === 'help' || $command === '--help' ? 0 : 1);

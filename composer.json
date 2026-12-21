@@ -46,9 +46,23 @@
     "suggest": {
         "ext-pcntl": "Required for daemon signal handling"
     },
+    "bin": [
+        "bin/mpf"
+    ],
     "autoload": {
         "psr-4": {
             "Mpf\\": "src/"
         }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Mpf\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^13.5"
     }
 }

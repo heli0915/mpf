@@ -365,10 +365,10 @@ namespace Mpf\Core {
 
         /**
          * getMultiple alias keys
-         * @param string $keys
+         * @param string|array $keys
          * @return int
          */
-        final public function del(string $keys): int
+        final public function del(string|array $keys): int
         {
             if (is_array($keys)) {
                 $deleteKeys = [];

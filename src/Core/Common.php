@@ -19,6 +19,8 @@ namespace Mpf\Core {
         private static string $date = '';
         private static string $time = '';
         private static string $timezone = '';
+        private static string $serverIp = '';
+        private static bool $serverIpResolved = false;
 
         /**
          * Check is Utf8
@@ -188,8 +190,10 @@ namespace Mpf\Core {
             $rate = round($rate, 7);
             if ($rate > 1)
                 return true;
-            $decimalLength = strlen(substr(strrchr((string)$rate, "."), 1));
-            $power = pow(10, empty($decimalLength) ? 1 : $decimalLength);
+            $rateStr = (string)$rate;
+            $point = strpos($rateStr, '.');
+            $decimalLength = $point === false ? 0 : strlen($rateStr) - $point - 1;
+            $power = pow(10, $decimalLength > 0 ? $decimalLength : 1);
             $rate *= $power;
             return (bool)self::weightRndKey([$power - $rate, $rate]);
         }
@@ -221,6 +225,8 @@ namespace Mpf\Core {
                                                   float $defaultFactor = 1,
                                                   bool  $probabilityOnly = false): int|string|array
         {
+            if (empty($oddItems))
+                return $probabilityOnly ? [] : '';
             $decimalLengths = [];
             $rates = [];
             foreach ($oddItems as $key => $item) {
@@ -229,7 +235,9 @@ namespace Mpf\Core {
                 $factor = (float)($item['factor'] ?? $defaultFactor);
                 $oddNow = (float)($item['odd'] ?? $item);
                 $rate = empty($oddNow) ? 1 : round((1 / $oddNow) * (1 - $commission) * $factor, 7);
-                $decimalLengths[] = strlen(substr((string)strrchr((string)$rate, "."), 1));
+                $rateStr = (string)$rate;
+                $point = strpos($rateStr, '.');
+                $decimalLengths[] = $point === false ? 0 : strlen($rateStr) - $point - 1;
                 $rates[$key] = $rate;
             }
             $power = pow(10, max($decimalLengths));
@@ -603,7 +611,7 @@ namespace Mpf\Core {
         public static function fileSize2Unit(int $bytes): string
         {
             if ($bytes >= 1099511627776)
-                return number_format($bytes / 1073741824, 2) . ' TB';
+                return number_format($bytes / 1099511627776, 2) . ' TB';
             elseif ($bytes >= 1073741824)
                 return number_format($bytes / 1073741824, 2) . ' GB';
             elseif ($bytes >= 1048576)
@@ -630,6 +638,8 @@ namespace Mpf\Core {
             foreach ($arrayHaystack as $key => $value)
                 if ($value === $needle)
                     $result[] = $key;
+            if (empty($result))
+                return [];
             return (count($result) > 1 ? $result : $result[0]);
         }
 
@@ -727,12 +737,9 @@ namespace Mpf\Core {
          */
         public static function fileContents(string $fileName, $data = null): int|string|null
         {
-            if (!$data && file_exists($fileName))
-                return file_get_contents($fileName);
-            elseif ($data)
-                return file_put_contents($fileName, $data);
-            else
-                return null;
+            if ($data === null)
+                return file_exists($fileName) ? file_get_contents($fileName) : null;
+            return file_put_contents($fileName, $data);
         }
 
         /**
@@ -757,23 +764,24 @@ namespace Mpf\Core {
          */
         public static function getServerIp(): string
         {
-            if (isset($_SERVER["SERVER_ADDR"]))
-                return $_SERVER["SERVER_ADDR"];
-            else {
-                if (stristr(PHP_OS, 'WIN')) {
-                    exec('ipconfig /all', $catch);
-                    foreach ($catch as $line) {
-                        $pmatch = [];
-                        if (preg_match('/IPv4 Address/i', $line, $pmatch)) {
-                            $match = [];
-                            if (preg_match('/(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})/i', $line, $match))
-                                return $match[1];
-                        }
+            if (self::$serverIpResolved)
+                return self::$serverIp;
+            self::$serverIpResolved = true;
+            if (!empty($_SERVER['SERVER_ADDR']))
+                return self::$serverIp = $_SERVER['SERVER_ADDR'];
+            if (stristr(PHP_OS, 'WIN')) {
+                exec('ipconfig /all', $catch);
+                foreach ($catch as $line) {
+                    if (preg_match('/IPv4 Address/i', $line)) {
+                        $match = [];
+                        if (preg_match('/(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})/i', $line, $match))
+                            return self::$serverIp = $match[1];
                     }
-                    return '';
-                } else
-                    return exec("ifconfig | grep -Eo 'inet (addr:)?([0-9]*\.){3}[0-9]*' | grep -Eo '([0-9]*\.){3}[0-9]*' | grep -v '127.0.0.1'");
+                }
+                return self::$serverIp = '';
             }
+            $result = exec("ifconfig | grep -Eo 'inet (addr:)?([0-9]*\\.){3}[0-9]*' | grep -Eo '([0-9]*\\.){3}[0-9]*' | grep -v '127.0.0.1'");
+            return self::$serverIp = is_string($result) ? trim($result) : '';
         }
 
         /**
@@ -800,7 +808,7 @@ namespace Mpf\Core {
             elseif (array_key_exists('HTTP_REFERER', $_SERVER))
                 $origin = $_SERVER['HTTP_REFERER'];
             else
-                $origin = $_SERVER['REMOTE_ADDR'];
+                $origin = $_SERVER['REMOTE_ADDR'] ?? '';
             $domain = parse_url($origin, PHP_URL_HOST);
             if (empty($domain))
                 $domain = $origin;
