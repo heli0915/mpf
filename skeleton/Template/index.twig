@@ -1,11 +1,11 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <title>MPF Application</title>
-</head>
-<body>
-    <h1>Hello MPF</h1>
-    <p>Your MPF application is running.</p>
-</body>
-</html>
+{% extends "layout.twig" %}
+
+{% block title %}MPF - {{ status|default('ok') }}{% endblock %}
+
+{% block content %}
+<main>
+    <h1>{{ title|default('Hello MPF') }}</h1>
+    <p>{{ message|default('Your MPF application is running.') }}</p>
+    <p><small>Framework: {{ framework|default('MPF') }} · View: {{ view|default('twig') }}</small></p>
+</main>
+{% endblock %}

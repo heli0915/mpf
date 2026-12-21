@@ -91,6 +91,34 @@ $web();
 
 Cronjob and daemon entry points are available via `Mpf\Cronjob` and `Mpf\Daemon`.
 
+## Views / Twig templates
+
+Default template directory is `Template/` under the project root. Rendering a
+template uses response body data as Twig variables:
+
+```php
+$app->response->success(['message' => 'Hello']);
+$app->view('index.twig');
+```
+
+Twig paths are configurable through `Config\{Env}\{App}\Twig.php` or
+`Config\Default\Twig.php`:
+
+```php
+public string $templateDirectory = 'Template'; // or 'views'
+public bool $useDefaultPaths = true;            // false = only use $paths below
+public array $paths = [
+    'Theme' => 'themes/dark', // relative paths resolve from project root
+];
+```
+
+- `Twig.paths` takes precedence over default paths; relative paths are resolved
+  against the project root.
+- Default named namespaces: `@Template`, `@App`, `@Root`.
+- App `Template/error.twig` overrides the framework default error template in
+  `resources/views`; if absent the package template is used.
+- Also configurable via `.env`: `TWIG_TEMPLATE_DIRECTORY`, `TWIG_USE_DEFAULT_PATHS`.
+
 ## Environment (.env)
 
 Use `Mpf\Core\Env` to load a `.env` file from the project root:

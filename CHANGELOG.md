@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.0.5 - 2026-12-21
+
+### Changed
+- Twig template paths are now configurable instead of hardcoded:
+  - `Twig.templateDirectory` (default `Template`) changes the project template directory.
+  - `Twig.useDefaultPaths` (default `true`) disables automatic `Template` / `App` / `Root` paths.
+  - `Twig.paths` accepts relative paths (resolved against project root) and named namespaces, taking precedence over defaults.
+  - App templates can override the framework error template (`Template/error.twig`); package `resources/views` is used as fallback.
+- Skeleton default Index now renders `Template/index.twig` using `Template/layout.twig`, with response data as Twig variables.
+- Added `App/Api/Index.php` JSON example (`/Api/Index`) showing view types are not bound.
+- Skeleton `Config\Default\Twig` supports `TWIG_TEMPLATE_DIRECTORY` and `TWIG_USE_DEFAULT_PATHS` env vars.
+
 ## 3.0.4 - 2026-12-21
 
 ### Added

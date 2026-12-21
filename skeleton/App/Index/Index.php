@@ -6,7 +6,7 @@ namespace App\Index;
 use Mpf\Core\App;
 
 /**
- * 默认首页/接口示例
+ * 默认首页：使用 Template/index.twig 渲染
  */
 final class Index
 {
@@ -19,6 +19,12 @@ final class Index
 
     public function __invoke(App $app): void
     {
-        $app->response->success(['message' => 'Hello MPF']);
+        $app->response->success([
+            'title' => 'Hello MPF',
+            'message' => 'Your MPF application is running.',
+            'framework' => 'MPF',
+            'view' => 'twig',
+        ]);
+        $app->view('index.twig');
     }
 }

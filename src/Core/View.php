@@ -326,12 +326,16 @@ class View
 
             case 'html':
             case 'twig':
-                $resourcePath = dirname(__DIR__, 2) . '/resources/views';
-                $this->setTwig(
-                    $this->app->config('Profiler')->get('errorTwig', 'error.twig'),
-                    [
-                        $resourcePath
-                    ]);
+                $errorFile = (string)$this->app->config('Profiler')->get('errorTwig', 'error.twig');
+                $twigConfig = $this->app->config('Twig', true);
+                $templateDirectory = trim((string)$twigConfig->get('templateDirectory', 'Template'), '/\\');
+                $appErrorFile = '';
+                if ($templateDirectory !== '')
+                    $appErrorFile = rtrim($this->app->getRootPath(), '/\\') . '/' . $templateDirectory . '/' . ltrim($errorFile, '/\\');
+                $paths = [];
+                if ($appErrorFile === '' || !is_file($appErrorFile))
+                    $paths[] = dirname(__DIR__, 2) . '/resources/views';
+                $this->setTwig($errorFile, $paths);
                 break;
 
             case 'xml':
@@ -483,21 +487,54 @@ class View
     private function renderTwig(array|string $data, bool|int $statusCode = false)
     {
         $loader = new FilesystemLoader();
-        $this->addTwigPath($this->app->getRootPath() . 'Template');
-        $this->addTwigPath($this->app->getRootPath() . 'App', 'App');
-        $this->addTwigPath($this->app->getRootPath() . 'Template', 'Template');
-        $this->addTwigPath($this->app->getRootPath(), 'Root');
-        $this->twigPath = array_merge($this->app->config('Twig')->get('paths', []), $this->twigPath);
-        foreach ($this->twigPath as $name => $path)
-            if (file_exists($path)) {
+        $twigConfig = $this->app->config('Twig');
+        $rootPath = $this->app->getRootPath();
+        $paths = [];
+        $configPaths = $twigConfig->get('paths', []);
+        if (is_array($configPaths)) {
+            foreach ($configPaths as $name => $path) {
+                if (!is_string($path) || $path === '')
+                    continue;
+                $resolvedPath = $this->resolveTwigPath($path, $rootPath);
                 if (is_int($name))
-                    $loader->addPath($path);
+                    $paths[] = $resolvedPath;
                 else
-                    $loader->addPath($path, $name);
+                    $paths[$name] = $resolvedPath;
             }
-        $twig = new Environment($loader, $this->app->config('Twig')->get('environmentOption', []));
+        }
+        foreach ($this->twigPath as $name => $path) {
+            if (is_int($name))
+                $paths[] = $path;
+            elseif (!isset($paths[$name]))
+                $paths[$name] = $path;
+        }
+        if ($twigConfig->get('useDefaultPaths', true)) {
+            $templateDirectory = trim((string)$twigConfig->get('templateDirectory', 'Template'), '/\\');
+            if ($templateDirectory !== '') {
+                $templatePath = rtrim($rootPath, '/\\') . '/' . $templateDirectory;
+                if (is_dir($templatePath)) {
+                    $paths[] = $templatePath;
+                    if (!isset($paths['Template']))
+                        $paths['Template'] = $templatePath;
+                }
+            }
+            $appPath = rtrim($rootPath, '/\\') . '/App';
+            if (!isset($paths['App']) && is_dir($appPath))
+                $paths['App'] = $appPath;
+            if (!isset($paths['Root']) && is_dir($rootPath))
+                $paths['Root'] = rtrim($rootPath, '/\\');
+        }
+        foreach ($paths as $name => $path) {
+            if (!file_exists($path))
+                continue;
+            if (is_int($name))
+                $loader->addPath($path);
+            else
+                $loader->addPath($path, $name);
+        }
+        $twig = new Environment($loader, $twigConfig->get('environmentOption', []));
 
-        if ($configExtensions = $this->app->config('Twig')->get('extension')) {
+        if ($configExtensions = $twigConfig->get('extension')) {
             if (!empty($configExtensions)) {
                 if (is_array($configExtensions))
                     $this->twigExtension = array_merge($this->twigExtension, $configExtensions);
@@ -514,11 +551,25 @@ class View
                 throw new InternalError("Twig Extension is not an object.\n" . get_class($extension));
             $twig->addExtension($extension);
         }
-        $appendHeader = $this->app->config('Twig')->get('appendHeader');
+        $appendHeader = $twigConfig->get('appendHeader');
         if (!empty($appendHeader) && is_array($appendHeader))
             $this->app->response->setHeaders($appendHeader);
         $this->app->response->header('Content-Type', 'text/html; charset=utf-8');
         $this->output($twig->render($this->data, $data), $statusCode);
+    }
+
+    /**
+     * Resolve relative Twig path against the project root
+     * @param string $path
+     * @param string $rootPath
+     * @return string
+     */
+    private function resolveTwigPath(string $path, string $rootPath): string
+    {
+        $path = str_replace('\\', '/', $path);
+        if (!str_starts_with($path, '/') && !preg_match('#^[A-Za-z]:/#', $path))
+            $path = rtrim(str_replace('\\', '/', $rootPath), '/') . '/' . ltrim($path, '/');
+        return rtrim($path, '/');
     }
 
     /**
