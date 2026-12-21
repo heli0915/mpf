@@ -24,9 +24,7 @@ final class Index
             'message' => 'Your MPF application is running.',
             'framework' => 'MPF',
             'view' => 'twig',
-            'lang' => 'zh-CN',
             'env' => getenv('MPF_ENV') ?: 'Local',
-            'site' => ['name' => 'MPF App'],
         ]);
         $app->view('index.twig');
     }

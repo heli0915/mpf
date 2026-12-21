@@ -533,6 +533,9 @@ class View
                 $loader->addPath($path, $name);
         }
         $twig = new Environment($loader, $twigConfig->get('environmentOption', []));
+        $twig->addGlobal('asset_css', (string)$twigConfig->get('stylesheet', '/assets/app.css'));
+        $twig->addGlobal('asset_alpine', (string)$twigConfig->get('alpineScript', '/assets/vendor/alpine.min.js'));
+        $twig->addGlobal('asset_htmx', (string)$twigConfig->get('htmxScript', '/assets/vendor/htmx.min.js'));
 
         if ($configExtensions = $twigConfig->get('extension')) {
             if (!empty($configExtensions)) {

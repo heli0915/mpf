@@ -27,6 +27,8 @@ class Twig
         'debug' => false,
         'autoescape' => 'html',
     ];
-    public array $extension = [];
+    public array $extension = [
+        \App\Twig\FrontendExtension::class,
+    ];
     public array $appendHeader = [];
 }
