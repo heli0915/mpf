@@ -1,0 +1,54 @@
+{
+    "name": "heli0915/mpf",
+    "description": "MPF PHP Framework - a modern, lightweight PHP framework",
+    "type": "library",
+    "keywords": [
+        "php",
+        "framework",
+        "library",
+        "mpf"
+    ],
+    "license": "MIT",
+    "homepage": "https://github.com/heli0915/mpf",
+    "support": {
+        "issues": "https://github.com/heli0915/mpf/issues",
+        "source": "https://github.com/heli0915/mpf"
+    },
+    "authors": [
+        {
+            "name": "YK Low",
+            "email": "lykillerl@gmail.com"
+        }
+    ],
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "require": {
+        "php": ">=8.6",
+        "geoip2/geoip2": "^3.5",
+        "mobiledetect/mobiledetectlib": "^4.11",
+        "twig/twig": "^3.32",
+        "twig/markdown-extra": "^3.31",
+        "erusev/parsedown": "^1.8",
+        "ext-json": "*",
+        "ext-simplexml": "*",
+        "ext-zlib": "*",
+        "ext-mbstring": "*",
+        "ext-openssl": "*",
+        "ext-mysqli": "*",
+        "ext-bcmath": "*",
+        "ext-gd": "*",
+        "ext-exif": "*",
+        "ext-curl": "*",
+        "ext-dom": "*",
+        "ext-fileinfo": "*",
+        "ext-libxml": "*"
+    },
+    "suggest": {
+        "ext-pcntl": "Required for daemon signal handling"
+    },
+    "autoload": {
+        "psr-4": {
+            "Mpf\\": "src/"
+        }
+    }
+}
